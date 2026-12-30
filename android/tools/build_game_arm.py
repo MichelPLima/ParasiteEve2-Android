@@ -98,10 +98,44 @@ def pmap(fn, items):
 MS_UNITS = {"gameplay/item_sort", "rooms/shelter_b3_dumping_hole/shelter_b3_dumping_hole_2"}
 
 
+# Changes to the game's code made on a copy: the submodule stays as it came.
+# A movie's frame starts at its first column. The count was only cleared by the
+# last column of the frame before: cut short (a movie skipped, or a device too
+# busy), every frame after it came out shifted, to the end of the movie.
+FIXES = {
+    "stream.c": [(
+        # After DecDCTin, which waits for the columns still to come.
+        "MDEC_IMAGE_MODE_RGB16 : _gStreamMovieDisplayMode);\n",
+        "MDEC_IMAGE_MODE_RGB16 : _gStreamMovieDisplayMode);\n    _gMdecMovieUploadedStripCount = 0;\n",
+    )],
+}
+
+
+def fixed_source(original: Path) -> Path:
+    """`original`, or its changed copy if FIXES names it."""
+    fixes = FIXES.get(original.name) if original.parent.name == "main" else None
+    if not fixes:
+        return original
+    text = original.read_text(encoding="utf-8")
+    for old, new in fixes:
+        if text.count(old) != 1:
+            raise SystemExit(f"{original}: the code to fix is not there once; see FIXES")
+        text = text.replace(old, new)
+    copy = OUT / "src" / original.name
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    if not copy.exists() or copy.read_text(encoding="utf-8") != text:
+        copy.write_text(text, encoding="utf-8", newline="\n")
+    return copy
+
+
 def emit_ir(unit: dict, keep: list[str], cflags: list[str], stamp: Path) -> bool:
     out = IR_DIR / f"{unit['object']}.ll"
     dep = out.with_suffix(".d")
-    original = (bg.DECOMP / unit["source"]).resolve()
+    upstream = (bg.DECOMP / unit["source"]).resolve()
+    original = fixed_source(upstream)
+    if original != upstream:
+        unit = {**unit, "source": str(original)}
+        cflags = [*cflags, "-iquote", str(upstream.parent)]
     if dep.exists() and not bg.outdated(out, [original, stamp, *bg.depfile_deps(dep)]):
         return False
     out.parent.mkdir(parents=True, exist_ok=True)

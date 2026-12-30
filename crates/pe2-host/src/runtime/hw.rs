@@ -339,6 +339,11 @@ pub fn wait_mdec_output(limit: Duration) {
             if trace("mdec") {
                 eprintln!("[mdec] a new decode waited {} ms for the last output; starts anyway", since.elapsed().as_millis());
             }
+            // The columns not out yet belong to a frame given up: coming
+            // later, they would count as the new one's.
+            MDEC_RESETS.fetch_add(1, Ordering::SeqCst);
+            let _g = irq::guard();
+            with_hw(|h| h.out_waiting = false);
             return;
         }
         std::thread::sleep(Duration::from_micros(250));
