@@ -10,11 +10,11 @@
     <string name="controle_fisico">Conectado</string>
     <string name="controle_toque">Toque na tela</string>
     <string name="sobre_jogar">Aya Brea está no caso. Tela larga, controles e mais ficam no menu do próprio jogo: aperte Voltar durante a partida.</string>
-    <string name="sobre_importar">Escolha os dois discos do seu Parasite Eve II (USA), juntos ou um de cada vez, em .chd, .bin ou .zip. A tradução PT-BR também serve. Nenhum dado do jogo vem no app.</string>
+    <string name="sobre_importar">Escolha os dois discos do seu Parasite Eve II (USA), juntos ou um de cada vez, em .chd, .bin, .pbp ou .zip. A tradução PT-BR também serve. Nenhum dado do jogo vem no app.</string>
     <string name="sobre_trocar">Escolha o disco que falta, ou outras cópias para mudar a língua. Elas trocam as atuais, e os seus saves continuam no lugar.</string>
     <string name="sobre_log">Algo deu errado? Salve o log da última partida em um arquivo para pedir ajuda.</string>
     <string name="importando">Preparando… %1$d%%. Deixe o app aberto.</string>
-    <string name="disco_errado">Um dos arquivos não é um disco do Parasite Eve II (USA), original ou traduzido, em .chd, .bin ou .zip.</string>
+    <string name="disco_errado">Um dos arquivos não é um disco do Parasite Eve II (USA), original ou traduzido, em .chd, .bin, .pbp ou .zip.</string>
     <string name="disco_compactado">Extraia este .rar ou .7z primeiro e escolha o .chd ou o .bin de dentro dele.</string>
     <string name="disco_cue">Esse é o .cue. Escolha o .bin, o arquivo grande ao lado dele.</string>
     <string name="sem_espaco">Falta espaço: libere cerca de 1,5 GB e tente de novo.</string>

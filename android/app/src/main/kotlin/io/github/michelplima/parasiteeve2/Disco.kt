@@ -2,6 +2,7 @@ package io.github.michelplima.parasiteeve2
 
 import android.content.Context
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.os.StatFs
 import java.io.BufferedInputStream
 import java.io.File
@@ -10,7 +11,7 @@ import java.io.InputStream
 import java.util.zip.ZipInputStream
 
 /**
- * Os dois discos do jogo, em files/discs/, no formato em que vieram (.chd ou .bin: o motor lê os dois). Quem diz qual é
+ * Os dois discos do jogo, em files/discs/, em .chd ou .bin (o motor lê os dois). Um .pbp vira .bin. Quem diz qual é
  * cada um é o motor, pelo executável do disco. Os traduzidos para o português também servem.
  */
 object Disco {
@@ -37,7 +38,10 @@ object Disco {
             val fonte = c.contentResolver.openInputStream(uri) ?: throw IOException("openInputStream")
             val contador = Contador(fonte) { lidos -> progresso(((antes + lidos) * 1000 / total).toInt()) }
             try {
-                BufferedInputStream(contador, 1 shl 16).use { importarUm(c, it, tamanhos[i], prontos) }
+                BufferedInputStream(contador, 1 shl 16).use { e ->
+                    if(espiar(e).take(4) == PBP) importarPbp(c, uri, prontos) { lidos -> progresso(((antes + lidos) * 1000 / total).toInt()) }
+                    else importarUm(c, e, tamanhos[i], prontos)
+                }
             } catch(e: Recusado) {
                 // O .cue ao lado do .bin não faz falta: só é um problema se veio sozinho
                 if(e.mensagem != R.string.disco_cue || uris.size == 1) problema = e.mensagem
@@ -68,6 +72,19 @@ object Disco {
             comeca(0x52, 0x61, 0x72, 0x21) || comeca(0x37, 0x7A, 0xBC, 0xAF) -> throw Recusado(R.string.disco_compactado)
             comeca(0x46, 0x49, 0x4C, 0x45) -> throw Recusado(R.string.disco_cue) // "FILE"
             else -> throw Recusado(R.string.disco_errado)
+        }
+    }
+
+    /** Um .pbp pode ter os dois discos. Precisa saltar pelo arquivo, por isso não serve dentro de um .zip. */
+    private fun importarPbp(c: Context, uri: Uri, prontos: MutableSet<Int>, aoLer: (Long) -> Unit) {
+        val fd = c.contentResolver.openFileDescriptor(uri, "r") ?: throw IOException("openFileDescriptor")
+        ParcelFileDescriptor.AutoCloseInputStream(fd).use { f ->
+            val pbp = try { Pbp(f.channel) } catch(e: IOException) { throw Recusado(R.string.disco_errado) }
+            for(disco in pbp.discos) pbp.abrir(disco, aoLer).use { setores ->
+                val e = BufferedInputStream(setores, 1 shl 16)
+                if(extensao(espiar(e)) == null) throw Recusado(R.string.disco_errado)
+                prontos += guardar(c, e, setores.tamanho)
+            }
         }
     }
 
@@ -139,5 +156,6 @@ object Disco {
         override fun close() = e.close()
     }
 
+    private val PBP = listOf<Byte>(0, 0x50, 0x42, 0x50)
     private const val MAIOR = 800L shl 20 // mais que isto não é um CD
 }

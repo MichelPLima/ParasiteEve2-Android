@@ -11,11 +11,11 @@
     <string name="controle_fisico">Controller</string>
     <string name="controle_toque">Touch</string>
     <string name="sobre_jogar">Aya Brea is on the case. Widescreen, controls and more are in the game\'s own menu: press Back while playing.</string>
-    <string name="sobre_importar">Pick both discs of your Parasite Eve II (USA), together or one at a time, as .chd, .bin or .zip. The Brazilian Portuguese translation works too. No game data comes with this app.</string>
+    <string name="sobre_importar">Pick both discs of your Parasite Eve II (USA), together or one at a time, as .chd, .bin, .pbp or .zip. The Brazilian Portuguese translation works too. No game data comes with this app.</string>
     <string name="sobre_trocar">Pick the missing disc, or other copies to change the language. They replace the ones here, and your saves stay where they are.</string>
     <string name="sobre_log">Something went wrong? Save the log of your last session to a file to ask for help.</string>
     <string name="importando">Working… %1$d%%. Keep the app open.</string>
-    <string name="disco_errado">One of the files is not a disc of Parasite Eve II (USA), original or translated, as .chd, .bin or .zip.</string>
+    <string name="disco_errado">One of the files is not a disc of Parasite Eve II (USA), original or translated, as .chd, .bin, .pbp or .zip.</string>
     <string name="disco_compactado">Extract this .rar or .7z first, then pick the .chd or .bin inside it.</string>
     <string name="disco_cue">That is the .cue. Pick the .bin, the big file next to it.</string>
     <string name="sem_espaco">Not enough space: free about 1.5 GB and try again.</string>

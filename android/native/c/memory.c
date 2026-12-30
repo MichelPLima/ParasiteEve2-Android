@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #include <sys/mman.h>
 #include <sys/syscall.h>
 #include <unistd.h>
@@ -69,6 +70,10 @@ int pc_memory_init(void)
         const int rw = PROT_READ | PROT_WRITE;
         if (map_at(PC_PSX_KSEG1_BASE, PC_PSX_RAM_SIZE, rw, MAP_SHARED, fd, 0) == 0)
             pc_memory_mirrors |= PC_MIRROR_KSEG1;
+        /* For Google's ARM translator (the PC emulator's), which cannot pass
+         * the faults below the mirror on: with vm.mmap_min_addr at 0. */
+        if (getenv("PE2_MAP_ZERO"))
+            fprintf(stderr, "[mem] addresses from 0: %s\n", map_at(0, LOW_MIRROR_START, rw, MAP_SHARED, fd, 0) == 0 ? "mapped" : "refused");
         if (map_at(LOW_MIRROR_START, PC_PSX_RAM_SIZE - LOW_MIRROR_START, rw, MAP_SHARED, fd, LOW_MIRROR_START) == 0)
             pc_memory_mirrors |= PC_MIRROR_KUSEG;
     } else {

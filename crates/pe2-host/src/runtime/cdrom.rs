@@ -236,22 +236,7 @@ impl Drive {
         } else {
             self.sync_status = CDL_NO_INTR;
         }
-        irq::schedule(
-            Instant::now() + delay.max(Duration::from_micros(100)),
-            Box::new(move || {
-                let cb = with_drive(|d| {
-                    if d.cmd_gen != generation {
-                        return None;
-                    }
-                    d.sync_status = CDL_COMPLETE;
-                    d.sync_result = result;
-                    Some(d.sync_cb)
-                });
-                if let Some(cb) = cb {
-                    call_cb(cb, CDL_COMPLETE, result);
-                }
-            }),
-        );
+        schedule_completion(Instant::now() + delay.max(Duration::from_micros(100)), generation, result);
     }
 
     fn start_reading(&mut self) {
@@ -500,11 +485,39 @@ impl Drive {
     }
 }
 
+fn schedule_completion(at: Instant, generation: u64, result: [u8; 8]) {
+    irq::schedule(
+        at,
+        Box::new(move || {
+            if irq::settling() {
+                return schedule_completion(Instant::now() + SETTLE_RETRY, generation, result);
+            }
+            let cb = with_drive(|d| {
+                if d.cmd_gen != generation {
+                    return None;
+                }
+                d.sync_status = CDL_COMPLETE;
+                d.sync_result = result;
+                Some(d.sync_cb)
+            });
+            if let Some(cb) = cb {
+                call_cb(cb, CDL_COMPLETE, result);
+            }
+        }),
+    );
+}
+
+/// How soon an answer held back (`irq::settling`) is tried again.
+const SETTLE_RETRY: Duration = Duration::from_micros(200);
+
 fn schedule_sector(generation: u64, at: Instant) {
     irq::schedule(at, Box::new(move || deliver_sector(generation, at)));
 }
 
 fn deliver_sector(generation: u64, at: Instant) {
+    if irq::settling() {
+        return irq::schedule(Instant::now() + SETTLE_RETRY, Box::new(move || deliver_sector(generation, at)));
+    }
     let delivery = with_drive(|d| {
         if d.read_gen != generation {
             return None;
@@ -619,6 +632,7 @@ pub extern "C" fn pcrt_CdControl(com: u8, param: *const u8, result: *mut u8) -> 
 pub extern "C" fn pcrt_CdControlF(com: u8, param: *const u8) -> i32 {
     let _g = irq::guard();
     with_drive(|d| d.command(com, param_slice(param)));
+    irq::command_issued();
     1
 }
 

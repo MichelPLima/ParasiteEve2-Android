@@ -9,8 +9,8 @@ do jogo; cada pessoa usa os próprios.
 
 ## Usar
 
-1. **Importar jogo**: escolha os dois discos do seu *Parasite Eve II (USA)*, juntos ou um de cada vez, em `.chd`, `.bin` ou
-   `.zip`. O app reconhece qual é o 1 e qual é o 2.
+1. **Importar jogo**: escolha os dois discos do seu *Parasite Eve II (USA)*, juntos ou um de cada vez, em `.chd`, `.bin`,
+   `.pbp` (pode ter os dois discos no mesmo arquivo) ou `.zip`. O app reconhece qual é o 1 e qual é o 2.
 2. **Jogar**.
 
 **Em português:** importe os discos já traduzidos. A tradução é do

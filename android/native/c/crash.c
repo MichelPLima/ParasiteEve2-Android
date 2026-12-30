@@ -131,13 +131,18 @@ static int emulate(mcontext_t* m)
  * library, whose code the handler cannot carry out: from or to the low
  * addresses they are done against the RAM. Everything else is the
  * library's. */
+/* Through pointers the compiler cannot see: it turns a plain memmove() into
+ * __aeabi_memmove(), which would be these functions calling themselves. */
+static void* (*const volatile libc_memmove)(void*, const void*, size_t) = memmove;
+static void* (*const volatile libc_memset)(void*, int, size_t) = memset;
+
 static void* copy(void* dst, const void* src, size_t n)
 {
     uint32_t d = (uint32_t)(uintptr_t)dst, s = (uint32_t)(uintptr_t)src;
     if (__builtin_expect(low(d) || low(s), 0))
-        memmove(host(d), host(s), n);
+        libc_memmove(host(d), host(s), n);
     else
-        memmove(dst, src, n);
+        libc_memmove(dst, src, n);
     return dst;
 }
 #define HIDDEN __attribute__((visibility("hidden")))
@@ -151,7 +156,7 @@ HIDDEN void __aeabi_memmove8(void* d, const void* s, size_t n) { copy(d, s, n); 
 static void fill(void* dst, size_t n, int c)
 {
     uint32_t d = (uint32_t)(uintptr_t)dst;
-    memset(low(d) ? (void*)host(d) : dst, c, n);
+    libc_memset(low(d) ? (void*)host(d) : dst, c, n);
 }
 HIDDEN void __aeabi_memset(void* d, size_t n, int c) { fill(d, n, c); }
 HIDDEN void __aeabi_memset4(void* d, size_t n, int c) { fill(d, n, c); }

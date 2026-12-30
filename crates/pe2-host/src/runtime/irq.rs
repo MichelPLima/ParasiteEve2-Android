@@ -178,9 +178,41 @@ impl Guard {
     }
 }
 
+/// The game thread issued a drive command without waiting for it
+/// (`command_issued`), and its next runtime call has not finished: 2 until
+/// that command's own call ends, then 1, then 0.
+static ISSUED: AtomicU32 = AtomicU32::new(0);
+static ISSUED_AT: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// The game installs the callback of a drive command right after issuing it.
+/// The console's drive takes milliseconds to answer; here the system can
+/// stop the game thread between the two for longer than the answer takes
+/// (Android does), and the game would wait for ever for a lost one. The
+/// drive's answers wait for the game's next runtime call (`settling`).
+pub fn command_issued() {
+    if !in_handler() {
+        *ISSUED_AT.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+        ISSUED.store(2, Ordering::SeqCst);
+    }
+}
+
+/// True while the drive's answers must wait (see `command_issued`); half a
+/// second at most, for a game that goes on without another call.
+pub fn settling() -> bool {
+    ISSUED.load(Ordering::SeqCst) != 0
+        && ISSUED_AT
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_some_and(|at| at.elapsed() < Duration::from_millis(500))
+}
+
 impl Drop for Guard {
     fn drop(&mut self) {
-        if GUARD_DEPTH.fetch_sub(1, Ordering::SeqCst) == 1
+        let last = GUARD_DEPTH.fetch_sub(1, Ordering::SeqCst) == 1;
+        if last && !in_handler() && ISSUED.load(Ordering::SeqCst) != 0 {
+            ISSUED.fetch_sub(1, Ordering::SeqCst);
+        }
+        if last
             && PENDING.load(Ordering::SeqCst)
             && !in_handler()
             && !GAME_MASKED.load(Ordering::SeqCst)
@@ -246,6 +278,7 @@ pub fn wait_until(mut cond: impl FnMut() -> bool) {
         // console would hang the same way. Do not deadlock the IRQ thread.
         return;
     }
+    ISSUED.store(0, Ordering::SeqCst);
     let since = std::time::Instant::now();
     loop {
         if cond() {
