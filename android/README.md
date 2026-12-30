@@ -43,7 +43,9 @@ pausa do PE2PC também fica em português.
 | Interrupções | Um sinal para a thread do jogo, no lugar de `SuspendThread` (`native/c/crash.c`) |
 | Janela, controle, som e chamadas do Windows | Bibliotecas pequenas com os mesmos nomes (`native/shims/`), para usar os módulos do PE2PC sem mudá-los |
 
-As mudanças nos arquivos do PE2PC são poucas e valem só para Android ou ARM: `git diff upstream/main -- crates port`.
+As mudanças nos arquivos do PE2PC são poucas: `git diff upstream/main -- crates port`. A maioria vale só para Android ou ARM;
+duas valem para todos (a espera pelos quadros dos filmes e pelas respostas do disco em aparelho lento). O código do jogo fica no
+submódulo como veio: a única correção nele é aplicada numa cópia ao compilar (`FIXES` em `tools/build_game_arm.py`).
 
 ## De onde vem cada parte
 
