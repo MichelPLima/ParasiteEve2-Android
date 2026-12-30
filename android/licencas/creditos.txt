@@ -1,0 +1,20 @@
+Parasite Eve II for Android - credits
+
+PE2PC, the native port this app is built from: Snaity (Adriano Teodoro)
+  https://github.com/Snaity-CORE/pe2-pc-port - CC0 1.0 (PE2PC.txt)
+  The art of the first screen (the PE2PC logo) is PE2PC's, CC0 1.0 too.
+Decompilation of the game's code: GabeRealB and contributors
+  https://github.com/GabeRealB/parasite-eve-2-decomp - CC0 1.0
+Parasite Eve 2 HD Remaster, whose PC remaster prompted this Android port: faligame
+  https://github.com/faligame/Parasite-Eve-2-HD-Remaster
+  None of its files are here: its source is not public.
+Brazilian Portuguese translation, for those who bring translated discs: Gledson999
+  https://www.romhacking.net/translations/6863/ - not included
+Fonts: DejaVu Sans Bold, Hind Bold, Courier Prime (LICENSE-*.txt)
+Libraries: bibliotecas.txt
+OpenH264 Video Codec provided by Cisco Systems, Inc. (BSD-2-Clause), built from source
+Android port: MichelPLima - CC0 1.0
+  https://github.com/MichelPLima/ParasiteEve2-Android
+
+Parasite Eve II is (c) Square (now Square Enix). This app is not affiliated with
+or endorsed by them and has none of the game's data: you bring your own discs.

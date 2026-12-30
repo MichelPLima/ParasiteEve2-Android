@@ -66,6 +66,9 @@ fn host(addr: u32) -> Option<*mut u8> {
     match addr {
         0..0x1_0000 => Some((RAM_BASE + addr) as *mut u8),
         0xA000_0000..0xA020_0000 => Some((addr - 0x2000_0000) as *mut u8),
+        // Where Android has the scratchpad (pc/memory.h, PC_PSX_SPAD_BASE).
+        #[cfg(target_os = "android")]
+        0x1F80_0000..IO_START => Some((addr + 0x6000_0000) as *mut u8),
         IO_START..IO_END => None,
         _ => Some(addr as *mut u8),
     }

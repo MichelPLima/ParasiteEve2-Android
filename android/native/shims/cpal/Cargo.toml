@@ -1,0 +1,6 @@
+[package]
+name = "cpal"
+version = "0.15.99"
+edition = "2024"
+license = "CC0-1.0"
+publish = false

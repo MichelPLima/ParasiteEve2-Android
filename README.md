@@ -1,5 +1,9 @@
 # PE2PC: Parasite Eve II, native on PC
 
+> **Android port:** this fork adds an Android app, in [`android/`](android/README.md)
+> ([download](https://github.com/MichelPLima/ParasiteEve2-Android/releases/latest)). Everything else is
+> [PE2PC](https://github.com/Snaity-CORE/pe2-pc-port), by Snaity.
+
 <a href="https://recomplauncher.com/game/pe2-pc-port"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 A native PC port of *Parasite Eve II* (PlayStation, USA release) built on the

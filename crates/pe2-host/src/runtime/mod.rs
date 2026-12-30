@@ -6,10 +6,12 @@ pub mod gpu;
 pub mod hw;
 pub mod irq;
 pub mod libpress;
+#[cfg_attr(target_os = "android", path = "../../../../android/native/src/lowmem.rs")]
 pub mod lowmem;
 pub mod mdec;
 pub mod memcard;
 pub mod mips;
+#[cfg_attr(target_os = "android", path = "../../../../android/native/src/profile.rs")]
 pub mod profile;
 pub mod replay;
 pub mod selftest;
@@ -17,6 +19,7 @@ pub mod spu;
 pub mod stream;
 pub mod stubs;
 pub mod vsync;
+#[cfg_attr(target_os = "android", path = "../../../../android/native/src/watch.rs")]
 pub mod watch;
 
 unsafe extern "C" {

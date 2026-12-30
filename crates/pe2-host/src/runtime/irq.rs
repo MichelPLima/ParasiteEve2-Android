@@ -132,8 +132,10 @@ pub fn start() {
         .spawn(irq_thread)
         .expect("spawn IRQ thread");
     // Tools that keep using the thread's handle need it left open.
-    use std::os::windows::io::AsRawHandle;
-    let raw = handle.as_raw_handle() as HANDLE;
+    #[cfg(windows)]
+    let raw = std::os::windows::io::AsRawHandle::as_raw_handle(&handle) as HANDLE;
+    #[cfg(not(windows))]
+    let raw: HANDLE = std::ptr::null_mut();
     if super::trace("prof") {
         super::profile::start_irq(raw);
     }
@@ -302,6 +304,18 @@ pub fn set_paused(on: bool) {
     unsafe {
         if on {
             SuspendThread(irq.game_thread.0);
+            // Android pauses the game by itself, whenever the app leaves the
+            // screen: not while the game thread holds a lock, which the
+            // threads still running would wait on.
+            #[cfg(target_os = "android")]
+            for _ in 0..500 {
+                if GUARD_DEPTH.load(Ordering::SeqCst) == 0 {
+                    break;
+                }
+                ResumeThread(irq.game_thread.0);
+                std::thread::sleep(Duration::from_micros(200));
+                SuspendThread(irq.game_thread.0);
+            }
         } else {
             ResumeThread(irq.game_thread.0);
         }

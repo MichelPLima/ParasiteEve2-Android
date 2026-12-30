@@ -19,7 +19,16 @@ extern "C" {
 #define PC_PSX_RAM_BASE   0x80000000u
 #define PC_PSX_RAM_SIZE   0x00200000u
 #define PC_PSX_KSEG1_BASE 0xA0000000u
+#ifdef __ANDROID__
+/* Android's Java heap reserves the console's address in a 32-bit process
+ * (android/tools/build_game_arm.py moves the game's constants). */
+#define PC_PSX_SPAD_BASE  0x7F800000u
+/* Where the thunks' branches go on to the native bodies (android/native/c). */
+#define PC_ISLANDS_BASE   0x80800000u
+#define PC_ISLANDS_SIZE   0x00080000u
+#else
 #define PC_PSX_SPAD_BASE  0x1F800000u
+#endif
 #define PC_PSX_SPAD_SIZE  0x00000400u
 
 /* Bits of pc_memory_mirrors: which RAM mirrors could be mapped. */

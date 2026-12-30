@@ -168,7 +168,8 @@ const DEFS: &[Def] = &[
     },
     Def {
         id: Id::Fullscreen,
-        category: 0,
+        // Nowhere on Android, always full screen.
+        category: if cfg!(target_os = "android") { usize::MAX } else { 0 },
         label: "Full screen",
         section: "video",
         key: "fullscreen",
@@ -958,6 +959,10 @@ pub extern "C" fn pc_options_restart() {
     }
 }
 
+#[cfg(target_os = "android")]
+use crate::app::restart;
+
+#[cfg(not(target_os = "android"))]
 fn restart() -> std::io::Result<()> {
     let mut command = std::process::Command::new(std::env::current_exe()?);
     command.args(std::env::args_os().skip(1));
@@ -1329,7 +1334,11 @@ const MODS_ACTIONS: [ModsAction; 4] =
     [ModsAction::GameBanana, ModsAction::Install, ModsAction::Import, ModsAction::Folder];
 
 /// The actions shown: Import only where the language importer is installed.
+/// None on Android: they open other programs, and the app installs mods.
 fn mods_actions() -> Vec<ModsAction> {
+    if cfg!(target_os = "android") {
+        return Vec::new();
+    }
     MODS_ACTIONS.into_iter().filter(|&a| a != ModsAction::Import || importer().is_some()).collect()
 }
 
@@ -1399,6 +1408,9 @@ fn mods_activate(a: ModsAction) {
         ModsAction::Install => {
             job.0 = Some(a);
             std::thread::spawn(move || {
+                #[cfg(target_os = "android")]
+                let zip: Option<std::path::PathBuf> = None;
+                #[cfg(not(target_os = "android"))]
                 let zip = rfd::FileDialog::new().add_filter("Mod (.zip)", &["zip"]).pick_file();
                 let status = zip.map(|zip| match crate::mods::install::install_zip(&zip) {
                     Ok(dir) => format!(

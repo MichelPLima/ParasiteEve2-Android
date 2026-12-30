@@ -1,0 +1,9 @@
+[package]
+name = "winit"
+version = "0.30.99"
+edition = "2024"
+license = "CC0-1.0"
+publish = false
+
+[dependencies]
+raw-window-handle = "0.6"

@@ -1,0 +1,43 @@
+# PE2PC's host for Android: a library the app loads. The modules are the
+# upstream crate's own (crates/pe2-host/src, see src/lib.rs); the crates of
+# the desktop's window, controllers, sound and Win32 calls are small ones
+# here with the same names and only what those modules use (shims/).
+[package]
+name = "pe2-android"
+version = "0.13.0"
+edition = "2024"
+license = "CC0-1.0"
+publish = false
+
+[lib]
+name = "pe2"
+crate-type = ["cdylib"]
+
+[dependencies]
+ab_glyph = "0.2.32"
+chd = "0.3.4"
+claxon = "0.4"
+cpal = { path = "shims/cpal" }
+gilrs = { path = "shims/gilrs" }
+hound = "3.5"
+image-webp = "0.2"
+jni = { version = "0.21", default-features = false }
+lewton = "0.10"
+libc = "0.2"
+mp4 = "0.14"
+openh264 = "0.9.9"
+png = "0.17"
+pollster = "1.0.1"
+serde = { version = "1.0.229", features = ["derive"] }
+symphonia = { version = "0.5", default-features = false, features = ["isomp4", "aac"] }
+toml = "1.1.8"
+toml_edit = "0.25.17"
+wgpu = { version = "30", default-features = false, features = ["std", "vulkan", "gles", "wgsl"] }
+windows-sys = { path = "shims/windows-sys" }
+winit = { path = "shims/winit" }
+zip = { version = "9.2", default-features = false, features = ["deflate-flate2"] }
+
+[workspace]
+
+[profile.release]
+debug = "line-tables-only"

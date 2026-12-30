@@ -31,6 +31,18 @@ int pc_thunk_at(uint32_t addr)
     return (thunk_bitmap[word >> 3] >> (word & 7)) & 1;
 }
 
+#ifdef __arm__
+/* android/native/c/memory.c */
+uint32_t pc_arm_branch(uint32_t at, void (*native)(void));
+void pc_arm_entry(uint8_t* at, uint32_t value, void (*target)(void));
+
+static void write_jmp(uint32_t addr, void (*native)(void))
+{
+    uint32_t* at = (uint32_t*)pc_psx_ptr(addr);
+    *at = pc_arm_branch(addr, native);
+    __builtin___clear_cache((char*)at, (char*)(at + 1));
+}
+#else
 static void write_jmp(uint32_t addr, void (*native)(void))
 {
     uint8_t* at = (uint8_t*)pc_psx_ptr(addr);
@@ -38,6 +50,7 @@ static void write_jmp(uint32_t addr, void (*native)(void))
     at[0] = 0xE9; /* jmp rel32 */
     memcpy(at + 1, &rel, sizeof(rel));
 }
+#endif
 
 static void install_thunk(uint32_t addr, void (*native)(void))
 {
@@ -167,6 +180,11 @@ void pc_interp_entry(void); /* dispatch.s: eax = PSX address */
 static const char* interpret_spec;
 static int interpret_ready;
 static uint8_t* entry_pool;
+#ifdef __arm__
+#define ENTRY_SIZE 16
+#else
+#define ENTRY_SIZE 10
+#endif
 static unsigned entry_used;
 
 static int should_interpret(const char* image, uint32_t addr)
@@ -210,15 +228,19 @@ static void (*interp_entry_for(uint32_t addr))(void)
 {
     if (!entry_pool)
         entry_pool = (uint8_t*)VirtualAlloc(NULL, 1 << 20, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
-    if (!entry_pool || entry_used + 10 > (1u << 20))
+    if (!entry_pool || entry_used + ENTRY_SIZE > (1u << 20))
         return NULL;
     uint8_t* e = entry_pool + entry_used;
-    entry_used += 10;
+    entry_used += ENTRY_SIZE;
+#ifdef __arm__
+    pc_arm_entry(e, addr, pc_interp_entry);
+#else
     e[0] = 0xB8; /* mov eax, imm32 */
     memcpy(e + 1, &addr, 4);
     e[5] = 0xE9; /* jmp rel32 */
     int32_t rel = (int32_t)((uintptr_t)pc_interp_entry - ((uintptr_t)e + 10));
     memcpy(e + 6, &rel, 4);
+#endif
     return (void (*)(void))e;
 }
 
@@ -243,7 +265,7 @@ void pcgte_save(uint32_t out[64]);
 void pcgte_restore(const uint32_t in[64]);
 
 #define SHADOW_SLOTS 256
-#define SCRATCHPAD 0x1F800000u
+#define SCRATCHPAD PC_PSX_SPAD_BASE
 #define SCRATCHPAD_SIZE 0x400u
 
 static struct {
@@ -289,19 +311,23 @@ static void (*shadow_entry_for(uint32_t addr, void (*native)(void), int is_void)
         return NULL;
     if (!entry_pool)
         entry_pool = (uint8_t*)VirtualAlloc(NULL, 1 << 20, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
-    if (!entry_pool || entry_used + 10 > (1u << 20))
+    if (!entry_pool || entry_used + ENTRY_SIZE > (1u << 20))
         return NULL;
     unsigned slot = shadow_used++;
     shadow[slot].addr = addr;
     shadow[slot].native = native;
     shadow[slot].is_void = is_void;
     uint8_t* e = entry_pool + entry_used;
-    entry_used += 10;
+    entry_used += ENTRY_SIZE;
+#ifdef __arm__
+    pc_arm_entry(e, slot, pc_shadow_entry);
+#else
     e[0] = 0xB8; /* mov eax, slot */
     memcpy(e + 1, &slot, 4);
     e[5] = 0xE9; /* jmp rel32 */
     int32_t rel = (int32_t)((uintptr_t)pc_shadow_entry - ((uintptr_t)e + 10));
     memcpy(e + 6, &rel, 4);
+#endif
     return (void (*)(void))e;
 }
 

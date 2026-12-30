@@ -19,6 +19,10 @@
 
 int pc_trace_images;
 
+#ifdef __arm__
+uint32_t pc_arm_branch(uint32_t at, void (*native)(void)); /* android/native/c/memory.c */
+#endif
+
 typedef struct Slot {
     uint32_t load;
     int installed; /* index into pc_image_thunks, or -1 */
@@ -119,8 +123,14 @@ static int matches(const PcImageThunks* img)
 static int thunks_intact(const PcImageThunks* img)
 {
     for (unsigned t = 0; t < img->count; t++) {
+#ifdef __arm__
+        if (*(const uint32_t*)pc_psx_ptr(img->thunks[t].psx_addr) !=
+            pc_arm_branch(img->thunks[t].psx_addr, img->thunks[t].native))
+            return 0;
+#else
         if (*(const uint8_t*)pc_psx_ptr(img->thunks[t].psx_addr) != 0xE9)
             return 0;
+#endif
     }
     return 1;
 }

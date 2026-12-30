@@ -50,15 +50,24 @@ fn backends() -> wgpu::Backends {
 /// shows; the game then started only once the player had found the setting.
 const VULKAN_CRASHED: &str = "vulkan-crashed.txt";
 
+/// A path's unit, as crash.c takes them.
+#[cfg(windows)]
+type PathUnit = u16;
+#[cfg(not(windows))]
+type PathUnit = u8;
+
 unsafe extern "C" {
-    static mut pc_gfx_crash_marker: [u16; 260];
+    static mut pc_gfx_crash_marker: [PathUnit; 260];
 }
 
 /// While Vulkan opens (until the window first shows a picture): a crash
 /// leaves VULKAN_CRASHED.
 fn watch_crash(on: bool) {
-    use std::os::windows::ffi::OsStrExt;
-    let path: Vec<u16> = crate::paths::user_file(VULKAN_CRASHED).as_os_str().encode_wide().collect();
+    let path = crate::paths::user_file(VULKAN_CRASHED);
+    #[cfg(windows)]
+    let path: Vec<PathUnit> = std::os::windows::ffi::OsStrExt::encode_wide(path.as_os_str()).collect();
+    #[cfg(not(windows))]
+    let path = path.into_os_string().into_encoded_bytes();
     // SAFETY: read by the crash handler only; written here, before and after.
     let marker = unsafe { &mut *std::ptr::addr_of_mut!(pc_gfx_crash_marker) };
     marker.fill(0);
