@@ -263,6 +263,8 @@ static MDEC_RESETS: AtomicU32 = AtomicU32::new(0);
 /// frame comes out a column at a time, each column's callback asking for
 /// the next, so this stays above zero until the frame is out.
 static OUTPUT_DUE: AtomicU32 = AtomicU32::new(0);
+/// The MDEC's output completions delivered so far.
+static OUTPUT_DELIVERED: AtomicU32 = AtomicU32::new(0);
 
 /// Raises `channel`'s completion interrupt; for the MDEC's output, once its
 /// `macroblocks` are decoded, after what it was decoding before.
@@ -302,13 +304,17 @@ fn dma_complete(channel: usize, macroblocks: u32) {
             }
             // After the callback, which may ask for the next column.
             if channel == 1 {
+                OUTPUT_DELIVERED.fetch_add(1, Ordering::SeqCst);
                 OUTPUT_DUE.fetch_sub(1, Ordering::SeqCst);
             }
         }),
     );
 }
 
-/// Before a new decode: waits (up to `limit`) for the output the game
+/// Before a new decode: waits (up to `limit` without a column coming out,
+/// and ten times that in all: a slow device takes longer than the console
+/// for a whole frame, and a movie cut mid-frame stays a few columns off to
+/// its end) for the output the game
 /// asked of the previous one to come out. On the console the next frame's
 /// decode only starts once the last one's columns were read (the MDEC is
 /// busy until then); here the completions come on a timer, and a decode
@@ -321,10 +327,17 @@ pub fn wait_mdec_output(limit: Duration) {
         return;
     }
     let since = Instant::now();
+    let mut delivered = OUTPUT_DELIVERED.load(Ordering::SeqCst);
+    let mut last = since;
     while OUTPUT_DUE.load(Ordering::SeqCst) > 0 {
-        if since.elapsed() >= limit {
+        let now = OUTPUT_DELIVERED.load(Ordering::SeqCst);
+        if now != delivered {
+            delivered = now;
+            last = Instant::now();
+        }
+        if last.elapsed() >= limit || since.elapsed() >= limit * 10 {
             if trace("mdec") {
-                eprintln!("[mdec] a new decode waited {} ms for the last output; starts anyway", limit.as_millis());
+                eprintln!("[mdec] a new decode waited {} ms for the last output; starts anyway", since.elapsed().as_millis());
             }
             return;
         }
