@@ -30,6 +30,10 @@ def main() -> int:
     flags = f"--target=armv7a-linux-androideabi{API}"
     var = TARGET.replace("-", "_")
     out = ROOT / "build/android/target"
+    # The panic messages name source files: without the builder's folders.
+    cargo_home = Path(os.environ.get("CARGO_HOME") or Path.home() / ".cargo")
+    remap = "".join(f" --remap-path-prefix={path}={name}" for path, name in ((cargo_home, "cargo"), (ROOT, "pe2pc"))
+                    if " " not in str(path))
     env = os.environ | {
         f"CC_{var}": clang[0],
         f"CXX_{var}": clang[1],
@@ -38,7 +42,7 @@ def main() -> int:
         f"CXXFLAGS_{var}": flags,
         "CXXSTDLIB": "c++_static",
         f"CARGO_TARGET_{var.upper()}_LINKER": clang[0],
-        f"CARGO_TARGET_{var.upper()}_RUSTFLAGS": f"-Clink-arg={flags} -Clink-arg=-lc++abi",
+        f"CARGO_TARGET_{var.upper()}_RUSTFLAGS": f"-Clink-arg={flags} -Clink-arg=-lc++abi{remap}",
         "CARGO_TARGET_DIR": str(out),
         "ANDROID_NDK_HOME": str(ndk()),
     }
