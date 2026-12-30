@@ -171,7 +171,7 @@ class LauncherActivity : Activity() {
         val estado = janela(LinearLayout.VERTICAL)
         fun linha(rotulo: Int): TextView {
             val linha = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            linha.addView(Texto(this, u).apply { setText(rotulo); setTextColor(Cores.APAGADO) },
+            linha.addView(Texto(this, u).apply { setText(rotulo); setTextColor(Cores.ROTULO) },
                 LinearLayout.LayoutParams(68 * u, WRAP_CONTENT))
             val valor = Texto(this, u)
             linha.addView(valor, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
@@ -240,7 +240,7 @@ class LauncherActivity : Activity() {
             tem2 -> R.string.falta_1
             else -> R.string.disco_falta
         })
-        valorDisco.setTextColor(if(pronto && tem2) Cores.BRANCO else Cores.DESTAQUE)
+        valorDisco.setTextColor(if(pronto && tem2) Cores.BRANCO else Cores.ALERTA)
         val temControle = InputDevice.getDeviceIds().any { id ->
             InputDevice.getDevice(id)?.let { !it.isVirtual && it.supportsSource(InputDevice.SOURCE_GAMEPAD) } == true
         }

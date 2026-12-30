@@ -7,8 +7,10 @@ import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RadialGradient
+import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
@@ -17,14 +19,17 @@ import android.view.Gravity
 import android.widget.TextView
 import kotlin.math.max
 
-/** Cores dos menus do jogo: quase preto, cinza frio e o laranja-avermelhado da mitocôndria. */
+/** Cores do Parasite Eve II: preto, o verde-água dos traços da tela de título e o verde-escuro dos menus. */
 object Cores {
-    val BRANCO = Color.rgb(0xE8, 0xEC, 0xEE)
-    val APAGADO = Color.rgb(0x7C, 0x88, 0x8E)
-    val DESTAQUE = Color.rgb(0xFF, 0xB0, 0x68)
-    val BRASA = Color.rgb(0xB8, 0x30, 0x14)
-    val METAL = Color.rgb(0x5C, 0x6A, 0x72)
-    val FUNDO = Color.rgb(0x07, 0x08, 0x0A)
+    val BRANCO = Color.rgb(0xEC, 0xF4, 0xF1)
+    val APAGADO = Color.rgb(0x5F, 0x8F, 0x86)
+    val ROTULO = Color.rgb(0x58, 0xC8, 0xBC)
+    val DESTAQUE = Color.rgb(0xB8, 0xFF, 0xEC)
+    val ALERTA = Color.rgb(0xFF, 0xC4, 0x5C)
+    val AGUA = Color.rgb(0x2F, 0xB5, 0x9E)
+    val AGUA_CLARA = Color.rgb(0x6A, 0xF0, 0xD6)
+    val AGUA_ESCURA = Color.rgb(0x0C, 0x54, 0x4A)
+    val FUNDO = Color.BLACK
 }
 
 abstract class Desenho : Drawable() {
@@ -35,39 +40,57 @@ abstract class Desenho : Drawable() {
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-/** O fundo da tela: preto, com um brilho de brasa subindo por trás do título. */
+/** O fundo da tela: preto, com um clarão verde-água muito fraco por trás do título. */
 class Fundo : Desenho() {
     override fun draw(c: Canvas) {
         c.drawColor(Cores.FUNDO)
-        tinta.shader = RadialGradient(bounds.exactCenterX(), bounds.height() * .12f, max(1f, bounds.width() * .55f),
-            intArrayOf(Color.rgb(0x4C, 0x14, 0x0A), Color.rgb(0x18, 0x0A, 0x0A), Color.TRANSPARENT), floatArrayOf(0f, .5f, 1f), Shader.TileMode.CLAMP)
+        tinta.shader = RadialGradient(bounds.exactCenterX(), bounds.height() * .2f, max(1f, bounds.width() * .5f),
+            intArrayOf(Color.rgb(0x05, 0x26, 0x21), Color.rgb(0x02, 0x0E, 0x0C), Color.TRANSPARENT), floatArrayOf(0f, .5f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(bounds, tinta)
     }
 }
 
-/** Painel escuro de borda fina, com cantos marcados. [u] é a unidade de medida da tela inicial. */
+/** Painel verde-escuro com linhas finas de monitor, borda verde-água e dois cantos cortados. [u] é a unidade de medida da tela inicial. */
 class Janela(private val u: Int) : Desenho() {
+    private val forma = Path()
+
+    override fun onBoundsChange(b: Rect) {
+        val f = .5f * u
+        val k = 7f * u
+        forma.rewind()
+        forma.moveTo(b.left + f, b.top + f)
+        forma.lineTo(b.right - k, b.top + f)
+        forma.lineTo(b.right - f, b.top + k)
+        forma.lineTo(b.right - f, b.bottom - f)
+        forma.lineTo(b.left + k, b.bottom - f)
+        forma.lineTo(b.left + f, b.bottom - k)
+        forma.close()
+    }
+
     override fun draw(c: Canvas) {
-        val e = bounds.left.toFloat()
-        val a = bounds.top.toFloat()
-        val d = bounds.right.toFloat()
-        val b = bounds.bottom.toFloat()
+        val b = bounds
         tinta.style = Paint.Style.FILL
-        tinta.color = Color.argb(0xD8, 0x0E, 0x12, 0x15)
-        c.drawRect(e, a, d, b, tinta)
+        tinta.shader = LinearGradient(0f, b.top.toFloat(), 0f, b.bottom.toFloat(), Color.argb(0xE6, 0x0A, 0x2E, 0x28),
+            Color.argb(0xE6, 0x03, 0x12, 0x10), Shader.TileMode.CLAMP)
+        c.drawPath(forma, tinta)
+        tinta.shader = null
+        c.save()
+        c.clipPath(forma)
+        tinta.color = Color.argb(0x12, 0x6A, 0xF0, 0xD6)
+        var y = b.top + 2f * u
+        while(y < b.bottom) {
+            c.drawRect(b.left.toFloat(), y, b.right.toFloat(), y + .5f * u, tinta)
+            y += 2f * u
+        }
+        c.restore()
         tinta.style = Paint.Style.STROKE
-        tinta.strokeWidth = .6f * u
-        tinta.color = Color.rgb(0x30, 0x3A, 0x40)
-        c.drawRect(e + .3f * u, a + .3f * u, d - .3f * u, b - .3f * u, tinta)
-        tinta.strokeWidth = 1.2f * u
-        tinta.color = Cores.METAL
-        val l = 9f * u
-        val f = .6f * u
-        c.drawLines(floatArrayOf(
-            e, a + f, e + l, a + f, e + f, a, e + f, a + l,
-            d - l, a + f, d, a + f, d - f, a, d - f, a + l,
-            e, b - f, e + l, b - f, e + f, b - l, e + f, b,
-            d - l, b - f, d, b - f, d - f, b - l, d - f, b), tinta)
+        tinta.strokeWidth = .7f * u
+        tinta.color = Color.rgb(0x1E, 0x7A, 0x6B)
+        c.drawPath(forma, tinta)
+        // Um trecho mais claro no alto, como nos painéis do jogo
+        tinta.strokeWidth = 1.4f * u
+        tinta.color = Cores.AGUA_CLARA
+        c.drawLine(b.left.toFloat(), b.top + .7f * u, b.left + 22f * u, b.top + .7f * u, tinta)
     }
 }
 
@@ -81,10 +104,11 @@ open class Texto(c: Context, protected val u: Int, corpo: Float = 12f) : TextVie
     }
 }
 
-/** Opção do menu. A escolhida ([isActivated]) fica laranja, com uma barra de brasa atrás. */
+/** Opção do menu. A escolhida ([isActivated]) fica clara, sobre uma barra verde-água com um marcador na ponta. */
 @SuppressLint("ViewConstructor")
 class Opcao(c: Context, u: Int) : Texto(c, u, 13f) {
     private val tinta = Paint()
+    private val marca = Paint().apply { color = Cores.AGUA_CLARA }
 
     init {
         typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
@@ -98,7 +122,7 @@ class Opcao(c: Context, u: Int) : Texto(c, u, 13f) {
 
     override fun onSizeChanged(w: Int, h: Int, wAntes: Int, hAntes: Int) {
         super.onSizeChanged(w, h, wAntes, hAntes)
-        tinta.shader = LinearGradient(0f, 0f, w.toFloat(), 0f, Cores.BRASA, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        tinta.shader = LinearGradient(0f, 0f, w.toFloat(), 0f, Cores.AGUA, Color.TRANSPARENT, Shader.TileMode.CLAMP)
     }
 
     override fun drawableStateChanged() {
@@ -110,6 +134,7 @@ class Opcao(c: Context, u: Int) : Texto(c, u, 13f) {
         if(isActivated) {
             tinta.alpha = if(!isEnabled) 60 else if(isPressed) 230 else 150
             c.drawRect(0f, height * .1f, width.toFloat(), height * .9f, tinta)
+            c.drawRect(0f, height * .1f, 1.6f * u, height * .9f, marca)
         }
         super.onDraw(c)
     }

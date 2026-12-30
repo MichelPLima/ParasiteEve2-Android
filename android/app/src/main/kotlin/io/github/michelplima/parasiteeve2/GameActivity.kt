@@ -210,7 +210,7 @@ class GameActivity : Activity(), SurfaceHolder.Callback {
         toque.soltarTudo()
         Ponte.soltar(Ponte.CONTROLE)
         Ponte.pausar(true)
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, R.style.Caixa)
             .setTitle(R.string.sair_pergunta)
             .setMessage(R.string.sair_aviso)
             .setPositiveButton(R.string.sair) { _, _ -> finish() }
@@ -220,6 +220,7 @@ class GameActivity : Activity(), SurfaceHolder.Callback {
                 if(!isFinishing) { Ponte.pausar(false); telaCheia() }
             }
             .show()
+            .window?.setBackgroundDrawable(Janela(max(1, resources.displayMetrics.run { minOf(heightPixels, widthPixels) } / 250)))
     }
 
     private companion object {

@@ -44,8 +44,8 @@ class ControlesDeToque(context: Context, private val abrirMenu: () -> Unit, priv
     private val saidaPorToqueLongo = Runnable { menuDesde = 0; perguntarSaida() }
 
     private val fundo = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val borda = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.argb(130, 255, 255, 255) }
-    private val letra = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; color = Color.argb(200, 255, 255, 255) }
+    private val borda = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.argb(165, 0x4A, 0xCF, 0xB8) }
+    private val letra = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; color = Color.argb(200, 0xE4, 0xFF, 0xF8) }
 
     override fun onSizeChanged(w: Int, h: Int, wAnterior: Int, hAnterior: Int) {
         val u = min(h / 100f, w / 170f)
@@ -157,7 +157,7 @@ class ControlesDeToque(context: Context, private val abrirMenu: () -> Unit, priv
     }
 
     private fun desenhar(c: Canvas, botao: Botao, apertado: Boolean) {
-        fundo.color = if(apertado) Color.argb(130, 255, 255, 255) else Color.argb(60, 0, 0, 0)
+        fundo.color = if(apertado) Color.argb(150, 0x2F, 0xB5, 0x9E) else Color.argb(75, 0, 0x14, 0x11)
         c.drawCircle(botao.x, botao.y, botao.raio, fundo)
         c.drawCircle(botao.x, botao.y, botao.raio, borda)
         letra.alpha = 200

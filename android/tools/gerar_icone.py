@@ -1,47 +1,55 @@
 #!/usr/bin/env python3
-"""Gera o icone do app: um "II" incandescente cortado por uma helice de metal, sobre preto (nenhuma arte do jogo). Usa Pillow."""
+"""Gera o icone do app: "PE II" em branco sobre dois tracos verde-agua cruzados e uma elipse dupla (nenhuma arte do jogo). Usa Pillow."""
 import math
 import pathlib
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 RES = pathlib.Path(__file__).resolve().parents[1] / "app/src/main/res"
+FONTE = pathlib.Path(__file__).resolve().parents[2] / "crates/pe2-host/res/fonts/DejaVuSans-Bold.ttf"
 N = 768
+M = N // 2
 
 
-def degrade(cores):
-    im = Image.new("RGB", (1, N))
-    for y in range(N):
-        t = y / (N - 1) * (len(cores) - 1)
-        i = min(int(t), len(cores) - 2)
-        im.putpixel((0, y), tuple(int(a + (b - a) * (t - i)) for a, b in zip(cores[i], cores[i + 1])))
-    return im.resize((N, N))
+def mistura(a, b, f):
+    return tuple(int(x + (y - x) * f) for x, y in zip(a, b))
 
 
 def main():
-    dois = Image.new("L", (N, N))
-    d = ImageDraw.Draw(dois)
-    for x in (270, 498):
-        d.rectangle((x - 48, 130, x + 48, 638), fill=255)
-        for y in (130, 638):
-            d.rectangle((x - 92, y - 20, x + 92, y + 20), fill=255)
-    im = degrade([(34, 12, 10), (12, 10, 12), (6, 7, 9)])
-    im.paste((240, 84, 26), mask=dois.filter(ImageFilter.GaussianBlur(46)).point(lambda v: int(v * .8)))
-    im.paste(degrade([(120, 22, 8), (244, 110, 40), (244, 110, 40), (96, 16, 8)]), mask=dois)
+    im = Image.new("RGB", (N, N))
+    for y in range(N):
+        ImageDraw.Draw(im).line((0, y, N, y), fill=mistura((9, 40, 35), (0, 5, 4), y / (N - 1)))
 
-    # A helice: duas fitas que se cruzam e os degraus entre elas
-    pontos = [(x, math.sin((x - 60) / 648 * math.tau * 1.25)) for x in range(60, 709, 3)]
-    fita = lambda s: [(x, 384 + s * 84 * y) for x, y in pontos]
-    sombra, metal = Image.new("L", (N, N)), Image.new("L", (N, N))
-    for camada, mais in ((sombra, 20), (metal, 0)):
-        c = ImageDraw.Draw(camada)
-        for x, y in pontos[6::13]:
-            c.line((x, 384 - 84 * y, x, 384 + 84 * y), fill=255, width=11 + mais)
-        for s in (1, -1):
-            for x, y in fita(s):
-                r = (24 + mais) / 2 + 3
-                c.ellipse((x - r, y - r, x + r, y + r), fill=255)
-    im.paste((8, 7, 8), mask=sombra)
-    im.paste(degrade([(255, 255, 255), (236, 242, 246), (150, 166, 176), (222, 230, 234), (110, 124, 134)]), mask=metal)
+    # Os dois tracos se cruzam como uma helice, mais grossos no meio
+    tracos = Image.new("RGBA", (N, N))
+    d = ImageDraw.Draw(tracos)
+    for lado, escura, clara in ((-1, (12, 84, 74), (47, 181, 158)), (1, (47, 181, 158), (106, 240, 214))):
+        for i in range(1401):
+            f = i / 1400
+            x = 50 + 668 * f
+            y = M + lado * 215 * math.cos(f * math.tau * .75 + .25)
+            r = 9 + 31 * math.sin(f * math.pi) * (.75 + .25 * math.sin(f * 15 + lado))
+            d.ellipse((x - r, y - r, x + r, y + r), fill=mistura(escura, clara, (.5 + .5 * math.sin(f * 10 + lado)) * .8) + (255,))
+    brilho = tracos.getchannel("A").filter(ImageFilter.GaussianBlur(40)).point(lambda v: int(v * .45))
+    im.paste((47, 181, 158), mask=brilho)
+    im.paste(tracos, mask=tracos.getchannel("A"))
+
+    elipse = Image.new("L", (N, N))
+    d = ImageDraw.Draw(elipse)
+    d.ellipse((M - 215, M - 335, M + 215, M + 335), outline=255, width=13)
+    d.ellipse((M - 186, M - 322, M + 204, M + 306), outline=190, width=8)
+    im.paste((255, 255, 255), mask=elipse.rotate(24, Image.BICUBIC))
+
+    nome, contorno = Image.new("L", (N, N)), Image.new("L", (N, N))
+    letra = ImageFont.truetype(str(FONTE), 250)
+    for camada, mais in ((contorno, 15), (nome, 0)):
+        d = ImageDraw.Draw(camada)
+        x = M - (d.textlength("PE", letra) + 30 + 126) / 2
+        d.text((x, M), "PE", 255, letra, "lm", stroke_width=mais)
+        x += d.textlength("PE", letra) + 30
+        for traco in (x, x + 76):
+            d.rectangle((traco - mais, M - 91 - mais, traco + 50 + mais, M + 91 + mais), fill=255)
+    im.paste((0, 8, 7), mask=contorno)
+    im.paste((255, 255, 255), mask=nome)
 
     forma = Image.new("L", (N, N))
     ImageDraw.Draw(forma).rounded_rectangle((0, 0, N - 1, N - 1), 150, fill=255)

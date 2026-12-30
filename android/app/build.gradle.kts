@@ -14,8 +14,8 @@ android {
         minSdk = 29
         targetSdk = 36
         // A cada release, aumente os dois. -PversaoTeste=0.0.1 faz um APK "antigo", para testar a atualização pelo app
-        versionCode = 1
-        versionName = findProperty("versaoTeste") as String? ?: "0.13.0-android.1"
+        versionCode = 2
+        versionName = findProperty("versaoTeste") as String? ?: "0.13.0-android.2"
         buildConfigField("String", "REPOSITORIO", "\"MichelPLima/ParasiteEve2-Android\"") // onde o app procura atualizações
         // O jogo descompilado guarda ponteiros de 32 bits do PlayStation na própria memória: só roda em processo de 32 bits
         ndk { abiFilters += "armeabi-v7a" }
