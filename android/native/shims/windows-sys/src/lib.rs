@@ -39,9 +39,13 @@ pub mod Win32 {
                 pub struct CONTEXT {
                     pub ContextFlags: u32,
                 }
-                /// SuspendThread below returns with the thread stopped.
+                unsafe extern "C" {
+                    fn pc_suspended_in_own_code() -> i32;
+                }
+                /// SuspendThread below returns with the thread stopped. 0 if
+                /// that was inside one of the system's functions.
                 pub unsafe fn GetThreadContext(_: HANDLE, _: *mut CONTEXT) -> i32 {
-                    1
+                    unsafe { pc_suspended_in_own_code() }
                 }
             }
         }

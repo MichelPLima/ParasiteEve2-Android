@@ -206,6 +206,35 @@ pub fn settling() -> bool {
             .is_some_and(|at| at.elapsed() < Duration::from_millis(500))
 }
 
+/// True while the game thread waits on purpose (`idle`).
+static IDLE: AtomicBool = AtomicBool::new(false);
+
+/// Runs a wait of the game thread's: it holds no lock, so it may be
+/// interrupted wherever it is.
+pub fn idle(wait: impl FnOnce()) {
+    IDLE.store(true, Ordering::SeqCst);
+    wait();
+    IDLE.store(false, Ordering::SeqCst);
+}
+
+/// How long to look for a better place to stop the game thread than inside
+/// a function of the system's.
+const STOP_PATIENCE: Duration = Duration::from_secs(1);
+
+/// Stops the game thread; true if it stopped where it holds no lock of the
+/// system's. On Windows, always.
+fn stop_game(game: HANDLE) -> bool {
+    // SAFETY: `game` is a valid thread handle. GetThreadContext after
+    // SuspendThread waits until the suspension has taken effect.
+    unsafe {
+        SuspendThread(game);
+        let mut ctx: CONTEXT = std::mem::zeroed();
+        ctx.ContextFlags = CONTEXT_CONTROL_X86;
+        let own = GetThreadContext(game, &mut ctx) != 0;
+        own || cfg!(windows) || IDLE.load(Ordering::SeqCst)
+    }
+}
+
 impl Drop for Guard {
     fn drop(&mut self) {
         let last = GUARD_DEPTH.fetch_sub(1, Ordering::SeqCst) == 1;
@@ -218,9 +247,11 @@ impl Drop for Guard {
             && !GAME_MASKED.load(Ordering::SeqCst)
         {
             let since = Instant::now();
-            while PENDING.load(Ordering::SeqCst) && since.elapsed() < Duration::from_millis(2) {
-                std::thread::yield_now();
-            }
+            idle(|| {
+                while PENDING.load(Ordering::SeqCst) && since.elapsed() < Duration::from_millis(2) {
+                    std::thread::yield_now();
+                }
+            });
         }
     }
 }
@@ -299,9 +330,9 @@ pub fn wait_until(mut cond: impl FnMut() -> bool) {
         WAITING.store(true, Ordering::SeqCst);
         // SAFETY: valid event handle. The short timeout re-checks `cond`
         // even if a delivery's signal was consumed by an earlier wait.
-        unsafe {
+        idle(|| unsafe {
             WaitForSingleObject(irq.delivered.0, 2);
-        }
+        });
         WAITING.store(false, Ordering::SeqCst);
         GUARD_DEPTH.fetch_add(saved, Ordering::SeqCst);
     }
@@ -336,18 +367,19 @@ pub fn set_paused(on: bool) {
     // SAFETY: the game thread's handle, valid for the process's life.
     unsafe {
         if on {
-            SuspendThread(irq.game_thread.0);
+            #[allow(unused_mut, unused_variables)]
+            let mut clear = stop_game(irq.game_thread.0);
             // Android pauses the game by itself, whenever the app leaves the
             // screen: not while the game thread holds a lock, which the
             // threads still running would wait on.
             #[cfg(target_os = "android")]
             for _ in 0..500 {
-                if GUARD_DEPTH.load(Ordering::SeqCst) == 0 {
+                if GUARD_DEPTH.load(Ordering::SeqCst) == 0 && clear {
                     break;
                 }
                 ResumeThread(irq.game_thread.0);
                 std::thread::sleep(Duration::from_micros(200));
-                SuspendThread(irq.game_thread.0);
+                clear = stop_game(irq.game_thread.0);
             }
         } else {
             ResumeThread(irq.game_thread.0);
@@ -399,6 +431,7 @@ fn deliver(irq: &Irq, handler: Handler) {
     PENDING.store(true, Ordering::SeqCst);
     let blocked_since = Instant::now();
     let mut tries = 0u32;
+    let mut refused: Option<Instant> = None;
     loop {
         if !interrupts_enabled() {
             // Spin briefly (the game is usually just finishing a runtime
@@ -411,20 +444,20 @@ fn deliver(irq: &Irq, handler: Handler) {
             }
             continue;
         }
-        // SAFETY: `game` is a valid thread handle. GetThreadContext after
-        // SuspendThread waits until the suspension has taken effect.
-        unsafe {
-            SuspendThread(game);
-            let mut ctx: CONTEXT = std::mem::zeroed();
-            ctx.ContextFlags = CONTEXT_CONTROL_X86;
-            GetThreadContext(game, &mut ctx);
-        }
-        if interrupts_enabled() {
+        let clear = stop_game(game) || refused.is_some_and(|since| since.elapsed() >= STOP_PATIENCE);
+        if interrupts_enabled() && clear {
             PENDING.store(false, Ordering::SeqCst);
             break;
         }
         // SAFETY: balances the SuspendThread above.
         unsafe { ResumeThread(game) };
+        if !clear {
+            let since = *refused.get_or_insert_with(Instant::now);
+            if since.elapsed() >= STOP_PATIENCE && super::trace("hang") {
+                eprintln!("[irq] the game thread stays inside the system; interrupted there");
+            }
+            std::thread::yield_now();
+        }
     }
 
     let handler_since = Instant::now();

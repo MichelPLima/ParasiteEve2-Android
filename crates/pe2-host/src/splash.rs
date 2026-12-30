@@ -38,7 +38,7 @@ pub fn wait() {
     }
     let since = Instant::now();
     while !DONE.load(Ordering::SeqCst) && since.elapsed() < TIMEOUT {
-        std::thread::sleep(Duration::from_millis(10));
+        crate::runtime::irq::idle(|| std::thread::sleep(Duration::from_millis(10)));
     }
 }
 

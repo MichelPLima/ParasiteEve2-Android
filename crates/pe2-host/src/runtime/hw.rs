@@ -346,7 +346,7 @@ pub fn wait_mdec_output(limit: Duration) {
             with_hw(|h| h.out_waiting = false);
             return;
         }
-        std::thread::sleep(Duration::from_micros(250));
+        irq::idle(|| std::thread::sleep(Duration::from_micros(250)));
     }
     if trace("mdec") {
         eprintln!("[mdec] a new decode waited {:.1} ms for the last output", since.elapsed().as_secs_f64() * 1000.0);

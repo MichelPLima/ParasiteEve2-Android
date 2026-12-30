@@ -5,6 +5,7 @@
  * other fault is reported in the log before Android ends the process.
  */
 #include <dlfcn.h>
+#include <link.h>
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -246,10 +247,47 @@ static sem_t stopped, go;
 static pthread_mutex_t suspend_lock = PTHREAD_MUTEX_INITIALIZER;
 static unsigned suspensions;
 
-static void on_suspend(int sig)
+/* Where the game thread was when it stopped, and this library's addresses. */
+static volatile uint32_t stopped_at;
+static uint32_t library_start, library_end;
+static uint32_t flush; /* the system's cacheflush: slow, and takes no lock */
+
+static int find_library(struct dl_phdr_info* info, size_t size, void* unused)
 {
-    (void)sig;
+    (void)size, (void)unused;
+    uint32_t start = UINT32_MAX, end = 0, self = (uint32_t)(uintptr_t)find_library;
+    for (int i = 0; i < info->dlpi_phnum; i++) {
+        const ElfW(Phdr)* p = &info->dlpi_phdr[i];
+        if (p->p_type != PT_LOAD)
+            continue;
+        uint32_t from = info->dlpi_addr + p->p_vaddr;
+        if (from < start)
+            start = from;
+        if (from + p->p_memsz > end)
+            end = from + p->p_memsz;
+    }
+    if (self < start || self >= end)
+        return 0;
+    library_start = start;
+    library_end = end;
+    return 1;
+}
+
+/* Whether the stopped game thread is in the game's code or this library's.
+ * In the system's (malloc, pthread_create) it may hold a lock that whoever
+ * stopped it needs next. */
+int pc_suspended_in_own_code(void)
+{
+    uint32_t pc = stopped_at;
+    return (pc >= library_start && pc < library_end) || (pc >= 0x7F800000u && pc < 0xC0000000u) || low(pc) ||
+           (flush && pc - flush < 0x80u);
+}
+
+static void on_suspend(int sig, siginfo_t* info, void* context)
+{
+    (void)sig, (void)info;
     int saved = errno;
+    stopped_at = ((ucontext_t*)context)->uc_mcontext.arm_pc;
     sem_post(&stopped);
     while (sem_wait(&go) != 0 && errno == EINTR) {
     }
@@ -263,8 +301,10 @@ void pc_suspend_init(void)
 {
     struct sigaction action;
     memset(&action, 0, sizeof action);
-    action.sa_handler = on_suspend;
-    action.sa_flags = SA_RESTART;
+    dl_iterate_phdr(find_library, NULL);
+    flush = (uint32_t)(uintptr_t)dlsym(RTLD_DEFAULT, "cacheflush") & ~1u;
+    action.sa_sigaction = on_suspend;
+    action.sa_flags = SA_RESTART | SA_SIGINFO;
     sem_init(&stopped, 0, 0);
     sem_init(&go, 0, 0);
     sigaction(SUSPEND_SIGNAL, &action, NULL);

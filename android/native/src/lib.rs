@@ -151,8 +151,11 @@ fn run() -> Result<(), String> {
     mods::start(&images);
     runtime::replay::start();
     runtime::start(discs);
+    // Uninterrupted: starting a thread takes locks of the system's.
+    let starting = runtime::irq::guard();
     video::start();
     gamepad::start();
+    drop(starting);
     splash::wait();
     // SAFETY: memory and thunks are set up by pc_boot_load.
     let ret = unsafe { ffi::pc_boot_run() };
