@@ -41,7 +41,7 @@ android {
 dependencies { testImplementation("junit:junit:4.13.2") }
 
 /** As licenças de tudo que vai no APK, em assets/licencas. */
-val copiarLicencas = tasks.register<Copy>("copiarLicencas") {
+val copiarLicencas = tasks.register<Sync>("copiarLicencas") {
     into(layout.buildDirectory.dir("avisos/licencas"))
     from(raiz.resolve("android/licencas"))
     from(raiz.resolve("LICENSE")) { rename { "PE2PC.txt" } }
